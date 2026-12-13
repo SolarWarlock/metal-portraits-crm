@@ -442,3 +442,26 @@ def test_create_order_preserves_item_tags(client: TestClient) -> None:
         assert detail["items"][1]["has_frame"] is False
         assert detail["items"][1]["is_gift"] is False
 
+
+def test_normalize_database_url_handles_neon_snippet_and_masks_api_key() -> None:
+    from backend.config import Settings, normalize_database_url
+
+    assert (
+        normalize_database_url(
+            "  psql 'postgresql://user:pass@ep-test.neon.tech/neondb?sslmode=require'  "
+        )
+        == "postgresql://user:pass@ep-test.neon.tech/neondb?sslmode=require"
+    )
+    assert (
+        normalize_database_url('"postgres://user:pass@host:5432/crm"')
+        == "postgresql://user:pass@host:5432/crm"
+    )
+
+    secret_key = "gsk_TEST_API_KEY_MUST_NOT_LEAK"
+    with pytest.raises(ValueError) as exc_info:
+        normalize_database_url(secret_key)
+    assert secret_key not in str(exc_info.value)
+
+    cfg = Settings(database_url="psql 'postgresql://u:p@h/db?sslmode=require'")
+    assert cfg.database_url == "postgresql://u:p@h/db?sslmode=require"
+

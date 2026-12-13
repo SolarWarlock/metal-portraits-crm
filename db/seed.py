@@ -10,11 +10,18 @@ from __future__ import annotations
 
 import os
 import random
+import sys
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
 import psycopg
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from backend.config import normalize_database_url
 
 PIPELINE_STATUSES = [
     "Новая заявка",
@@ -494,7 +501,12 @@ def main() -> None:
         print("[seed] AUTO_SEED=false — пропуск сидирования.")
         return
 
-    database_url = os.getenv("DATABASE_URL", "postgresql://crm:crm@localhost:5432/crm")
+    raw_url = os.getenv("DATABASE_URL", "postgresql://crm:crm@localhost:5432/crm")
+    try:
+        database_url = normalize_database_url(raw_url)
+    except ValueError as exc:
+        print(f"[seed] {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
     seed_database(database_url)
 
 
