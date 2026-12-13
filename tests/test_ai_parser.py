@@ -383,6 +383,63 @@ def test_openai_compatible_coerces_explicit_null_containers_to_defaults():
     assert result_with_item.items[0].has_pets is False
 
 
+def test_post_processing_strips_channel_name_from_contact_handle():
+    """Если LLM скопировал название канала (WhatsApp/Telegram/VK/сайт) в contact_handle, оно очищается."""
+    from backend.ai.parser import parse_client_message
+
+    for bad_handle in ("WhatsApp", "Telegram", "VK", "сайт", "telegram", "@WhatsApp"):
+        payload_with_channel_handle = {
+            **MOCK_LLM_PAYLOADS[2],
+            "client": {"name": None, "phone": None, "contact_handle": bad_handle},
+        }
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = SimpleNamespace(
+            parsed=AiLlmOutput.model_validate(payload_with_channel_handle),
+            text=json.dumps(payload_with_channel_handle, ensure_ascii=False),
+        )
+
+        with patch("backend.ai.parser.genai.Client", return_value=mock_client):
+            result = parse_client_message(
+                message=CONTROL_MESSAGES[2]["message"],
+                channel="WhatsApp",
+                settings=_make_gemini_settings(),
+            )
+
+        assert result.client.contact_handle is None, f"Channel name leaked as handle: {bad_handle}"
+
+    # Настоящий ник клиента сохраняется
+    payload_with_real_handle = {
+        **MOCK_LLM_PAYLOADS[1],
+        "client": {"name": "Марина", "phone": None, "contact_handle": " @marina_art "},
+    }
+    mock_client = MagicMock()
+    mock_client.models.generate_content.return_value = SimpleNamespace(
+        parsed=AiLlmOutput.model_validate(payload_with_real_handle),
+        text=json.dumps(payload_with_real_handle, ensure_ascii=False),
+    )
+    with patch("backend.ai.parser.genai.Client", return_value=mock_client):
+        result_real = parse_client_message(
+            message=CONTROL_MESSAGES[1]["message"],
+            channel="Telegram",
+            settings=_make_gemini_settings(),
+        )
+
+    assert result_real.client.contact_handle == "@marina_art"
+
+
+def test_openai_system_prompt_is_compact_and_guides_contact_handle_and_price_questions():
+    """OpenAI system prompt сериализует JSON Schema компактно (экономия TPM) и содержит явные правила."""
+    from backend.ai.prompts import SYSTEM_PROMPT, build_openai_system_prompt
+
+    assert "contact_handle" in SYSTEM_PROMPT
+    assert "price_question" in SYSTEM_PROMPT
+    assert "questions_for_client" in SYSTEM_PROMPT
+    openai_prompt = build_openai_system_prompt()
+    # Компактный JSON без многострочных отступов экономит токены в рамках TPM-лимитов
+    assert '\n  "properties":' not in openai_prompt
+    assert '"properties":{' in openai_prompt
+
+
 # ---------------------------------------------------------------------------
 # 3. Юнит-тесты провайдера Gemini (все 6 контрольных сообщений)
 # ---------------------------------------------------------------------------

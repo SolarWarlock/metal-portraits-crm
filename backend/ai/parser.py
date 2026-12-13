@@ -123,12 +123,44 @@ def _normalize_size(size: str | None) -> str | None:
     return cleaned
 
 
+_CHANNEL_HANDLE_NOISE = frozenset(
+    {
+        "telegram",
+        "whatsapp",
+        "vk",
+        "сайт",
+        "site",
+        "tg",
+        "телеграм",
+        "вк",
+        "ватсап",
+        "вотсап",
+    }
+)
+
+
+def _sanitize_contact_handle(handle: str | None) -> str | None:
+    """Очищает contact_handle, если модель ошибочно скопировала туда название канала."""
+    if handle is None:
+        return None
+    cleaned = handle.strip()
+    if not cleaned:
+        return None
+    normalized = cleaned.lstrip("@").strip().lower()
+    if normalized in _CHANNEL_HANDLE_NOISE:
+        return None
+    return cleaned
+
+
 def _apply_post_processing(llm_output: AiLlmOutput, raw_message: str) -> AiLlmOutput:
-    """Выполняет нормализацию размеров и defense-in-depth проверку на prompt injection."""
+    """Выполняет нормализацию размеров, очистку contact_handle и защиту от prompt injection."""
     normalized_items = [
         item.model_copy(update={"size": _normalize_size(item.size)})
         for item in llm_output.items
     ]
+    sanitized_client = llm_output.client.model_copy(
+        update={"contact_handle": _sanitize_contact_handle(llm_output.client.contact_handle)}
+    )
 
     warnings = list(llm_output.warnings)
     deterministic_warnings = detect_prompt_injection_warnings(raw_message)
@@ -137,6 +169,7 @@ def _apply_post_processing(llm_output: AiLlmOutput, raw_message: str) -> AiLlmOu
 
     return llm_output.model_copy(
         update={
+            "client": sanitized_client,
             "items": normalized_items,
             "warnings": warnings,
         }
