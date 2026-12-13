@@ -1,3 +1,78 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    background-color: #07120e;
+    color: #f3f8f5;
+  }
+
+  /* Custom dark emerald scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #07120e;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1d3f31;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #2b6249;
+  }
+}
+
+@layer components {
+  .aura-silk-bg {
+    background-color: #07120e;
+    background-image:
+      radial-gradient(ellipse 80% 55% at 15% -10%, rgba(29, 63, 49, 0.55), transparent 60%),
+      radial-gradient(ellipse 65% 50% at 88% 8%, rgba(23, 53, 40, 0.45), transparent 55%),
+      radial-gradient(ellipse 60% 55% at 50% 105%, rgba(19, 43, 33, 0.5), transparent 65%);
+    background-attachment: fixed;
+  }
+
+  .aura-metallic-text {
+    background: linear-gradient(180deg, #ffffff 0%, #e4eee9 48%, #a9c0b5 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 12px rgba(216, 229, 223, 0.16));
+  }
+
+  .aura-panel {
+    @apply rounded-2xl border border-aura-border bg-aura-surface/85 backdrop-blur-md shadow-aura-card;
+  }
+
+  .aura-subpanel {
+    @apply rounded-xl border border-aura-border bg-aura-elevated/70;
+  }
+
+  .aura-input {
+    @apply w-full rounded-xl border border-aura-border bg-aura-obsidian/80 px-3.5 py-2.5 text-sm text-aura-ivory placeholder:text-aura-mist/60 focus:border-emerald-400/50 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 transition-colors;
+  }
+
+  .aura-select {
+    @apply rounded-xl border border-aura-border bg-aura-obsidian/90 px-3.5 py-2.5 text-sm text-aura-ivory focus:border-emerald-400/50 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 transition-colors;
+  }
+
+  .aura-btn-primary {
+    @apply bg-gradient-to-b from-aura-emerald to-aura-forest text-white border border-emerald-300/30 shadow-aura-glow hover:from-emerald-600/80 hover:to-aura-emerald active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition-all;
+  }
+
+  .aura-btn-secondary {
+    @apply bg-aura-elevated/90 text-aura-platinum border border-aura-border hover:border-aura-border-strong hover:bg-aura-forest/70 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all;
+  }
+
+  .aura-null-pill {
+    @apply inline-flex items-center rounded-md border border-dashed border-aura-border bg-white/[0.03] px-2 py-0.5 text-xs italic text-aura-mist/80;
+  }
+}
