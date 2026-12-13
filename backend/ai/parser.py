@@ -154,7 +154,10 @@ def _call_gemini(user_prompt: str, settings: Settings) -> AiLlmOutput:
 
     secrets = (settings.gemini_api_key,)
     try:
-        client = genai.Client(api_key=settings.gemini_api_key)
+        client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(timeout=30_000),
+        )
         response = client.models.generate_content(
             model=settings.gemini_model,
             contents=user_prompt,
@@ -172,7 +175,12 @@ def _call_gemini(user_prompt: str, settings: Settings) -> AiLlmOutput:
         logger.warning("Gemini API call failed: %s", safe_msg)
         raise AiProviderError(f"Gemini provider request failed: {safe_msg}") from None
 
-    parsed_obj = getattr(response, "parsed", None)
+    try:
+        parsed_obj = getattr(response, "parsed", None)
+    except Exception:
+        logger.debug("Gemini response.parsed access failed; falling back to response.text.")
+        parsed_obj = None
+
     try:
         if isinstance(parsed_obj, AiLlmOutput):
             return AiLlmOutput.model_validate(parsed_obj.model_dump())
