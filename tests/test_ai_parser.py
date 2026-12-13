@@ -1,9 +1,9 @@
-"""Автотесты модуля ИИ-разбора переписок (backend/ai/ и POST /api/ai/parse).
+"""Автотесты модуля ИИ-разбора переписок (backend/ai/ и POST /api/ai/parse, только Groq).
 
 Покрытие:
 - Защита схемы Pydantic от prompt injection (отсутствие status и discount).
 - Все 6 контрольных сообщений из SPEC.md §6 (юнит- и API-уровень).
-- Обе ветки провайдеров: LLM_PROVIDER=gemini и LLM_PROVIDER=openai_compatible.
+- Прямой вызов Groq OpenAI-compatible API (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL).
 - Read-only обращение к БД (existing_order_snapshot для заказа #1043, отсутствие записей в БД).
 - Корректные HTTP-ошибки (503/502) без утечки API-ключей.
 - Отдельный набор @pytest.mark.live_llm для живой проверки через реальный API-ключ.
@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import uuid
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -307,8 +306,38 @@ def test_deterministic_injection_detector():
         assert len(detect_prompt_injection_warnings(malicious)) >= 1, f"Missed: {malicious}"
 
 
-def test_openai_compatible_coerces_explicit_null_containers_to_defaults():
-    """Если LLM вернул client: null / items: null / has_pets: null, парсер корректно нормализует их."""
+def _make_groq_settings() -> Settings:
+    return Settings(
+        llm_base_url="https://api.groq.com/openai/v1",
+        llm_api_key="test-groq-secret-key",
+        llm_model="openai/gpt-oss-120b",
+    )
+
+
+def _mock_httpx_json_response(payload: dict | str) -> MagicMock:
+    content = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+    mock_response = MagicMock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status.return_value = None
+    mock_response.json.return_value = {
+        "choices": [{"message": {"content": content}}]
+    }
+    return mock_response
+
+
+def test_config_and_parser_are_groq_only():
+    """Конфиг и парсер не содержат устаревших полей/вызовов Gemini."""
+    import backend.ai.parser as parser_mod
+
+    assert not hasattr(Settings, "model_fields") or "gemini_api_key" not in Settings.model_fields
+    assert "gemini_model" not in Settings.model_fields
+    assert "llm_provider" not in Settings.model_fields
+    assert not hasattr(parser_mod, "_call_gemini")
+    assert not hasattr(parser_mod, "genai")
+
+
+def test_groq_coerces_explicit_null_containers_to_defaults():
+    """Если Groq вернул client: null / items: null / has_pets: null, парсер корректно нормализует их."""
     from backend.ai.parser import parse_client_message
 
     null_heavy_payload = {
@@ -323,18 +352,13 @@ def test_openai_compatible_coerces_explicit_null_containers_to_defaults():
         "questions_for_client": None,
         "warnings": None,
     }
-    mock_response = MagicMock()
-    mock_response.status_code = 200
-    mock_response.raise_for_status.return_value = None
-    mock_response.json.return_value = {
-        "choices": [{"message": {"content": json.dumps(null_heavy_payload, ensure_ascii=False)}}]
-    }
+    mock_response = _mock_httpx_json_response(null_heavy_payload)
 
     with patch("backend.ai.parser.httpx.post", return_value=mock_response):
         result = parse_client_message(
             message=CONTROL_MESSAGES[4]["message"],
             channel=CONTROL_MESSAGES[4]["channel"],
-            settings=_make_openai_settings(),
+            settings=_make_groq_settings(),
         )
 
     assert result.intent == "price_question"
@@ -365,17 +389,13 @@ def test_openai_compatible_coerces_explicit_null_containers_to_defaults():
         "questions_for_client": None,
         "warnings": None,
     }
-    mock_response.json.return_value = {
-        "choices": [
-            {"message": {"content": json.dumps(item_null_pets_payload, ensure_ascii=False)}}
-        ]
-    }
+    mock_response_item = _mock_httpx_json_response(item_null_pets_payload)
 
-    with patch("backend.ai.parser.httpx.post", return_value=mock_response):
+    with patch("backend.ai.parser.httpx.post", return_value=mock_response_item):
         result_with_item = parse_client_message(
             message="Хочу портрет 30х40",
             channel="Telegram",
-            settings=_make_openai_settings(),
+            settings=_make_groq_settings(),
         )
 
     assert len(result_with_item.items) == 1
@@ -392,17 +412,13 @@ def test_post_processing_strips_channel_name_from_contact_handle():
             **MOCK_LLM_PAYLOADS[2],
             "client": {"name": None, "phone": None, "contact_handle": bad_handle},
         }
-        mock_client = MagicMock()
-        mock_client.models.generate_content.return_value = SimpleNamespace(
-            parsed=AiLlmOutput.model_validate(payload_with_channel_handle),
-            text=json.dumps(payload_with_channel_handle, ensure_ascii=False),
-        )
+        mock_response = _mock_httpx_json_response(payload_with_channel_handle)
 
-        with patch("backend.ai.parser.genai.Client", return_value=mock_client):
+        with patch("backend.ai.parser.httpx.post", return_value=mock_response):
             result = parse_client_message(
                 message=CONTROL_MESSAGES[2]["message"],
                 channel="WhatsApp",
-                settings=_make_gemini_settings(),
+                settings=_make_groq_settings(),
             )
 
         assert result.client.contact_handle is None, f"Channel name leaked as handle: {bad_handle}"
@@ -412,80 +428,53 @@ def test_post_processing_strips_channel_name_from_contact_handle():
         **MOCK_LLM_PAYLOADS[1],
         "client": {"name": "Марина", "phone": None, "contact_handle": " @marina_art "},
     }
-    mock_client = MagicMock()
-    mock_client.models.generate_content.return_value = SimpleNamespace(
-        parsed=AiLlmOutput.model_validate(payload_with_real_handle),
-        text=json.dumps(payload_with_real_handle, ensure_ascii=False),
-    )
-    with patch("backend.ai.parser.genai.Client", return_value=mock_client):
+    mock_response_real = _mock_httpx_json_response(payload_with_real_handle)
+    with patch("backend.ai.parser.httpx.post", return_value=mock_response_real):
         result_real = parse_client_message(
             message=CONTROL_MESSAGES[1]["message"],
             channel="Telegram",
-            settings=_make_gemini_settings(),
+            settings=_make_groq_settings(),
         )
 
     assert result_real.client.contact_handle == "@marina_art"
 
 
-def test_openai_system_prompt_is_compact_and_guides_contact_handle_and_price_questions():
-    """OpenAI system prompt сериализует JSON Schema компактно (экономия TPM) и содержит явные правила."""
-    from backend.ai.prompts import SYSTEM_PROMPT, build_openai_system_prompt
+def test_groq_system_prompt_is_compact_and_guides_contact_handle_and_price_questions():
+    """Groq system prompt сериализует JSON Schema компактно (экономия TPM) и содержит явные правила."""
+    from backend.ai.prompts import SYSTEM_PROMPT, build_groq_system_prompt
 
     assert "contact_handle" in SYSTEM_PROMPT
     assert "price_question" in SYSTEM_PROMPT
     assert "questions_for_client" in SYSTEM_PROMPT
-    openai_prompt = build_openai_system_prompt()
+    groq_prompt = build_groq_system_prompt()
     # Компактный JSON без многострочных отступов экономит токены в рамках TPM-лимитов
-    assert '\n  "properties":' not in openai_prompt
-    assert '"properties":{' in openai_prompt
+    assert '\n  "properties":' not in groq_prompt
+    assert '"properties":{' in groq_prompt
 
 
 # ---------------------------------------------------------------------------
-# 3. Юнит-тесты провайдера Gemini (все 6 контрольных сообщений)
+# 3. Юнит-тесты провайдера Groq (все 6 контрольных сообщений)
 # ---------------------------------------------------------------------------
-def _make_gemini_settings() -> Settings:
-    return Settings(
-        llm_provider="gemini",
-        gemini_api_key="test-gemini-secret-key",
-        gemini_model="gemini-2.5-flash",
-    )
-
-
-def _make_openai_settings() -> Settings:
-    return Settings(
-        llm_provider="openai_compatible",
-        llm_base_url="https://api.example.com/openai/v1",
-        llm_api_key="test-openai-secret-key",
-        llm_model="llama-3.3-70b-versatile",
-    )
-
-
 @pytest.mark.parametrize("msg_id", [1, 2, 3, 4, 5, 6])
-def test_gemini_provider_parses_all_six_control_messages(msg_id: int):
+def test_groq_provider_parses_all_six_control_messages(msg_id: int):
     from backend.ai.parser import parse_client_message
 
-    mock_client = MagicMock()
-    mock_client.models.generate_content.return_value = SimpleNamespace(
-        parsed=AiLlmOutput.model_validate(MOCK_LLM_PAYLOADS[msg_id]),
-        text=json.dumps(MOCK_LLM_PAYLOADS[msg_id], ensure_ascii=False),
-    )
+    mock_response = _mock_httpx_json_response(MOCK_LLM_PAYLOADS[msg_id])
 
-    with patch("backend.ai.parser.genai.Client", return_value=mock_client) as client_cls:
+    with patch("backend.ai.parser.httpx.post", return_value=mock_response) as post_mock:
         result = parse_client_message(
             message=CONTROL_MESSAGES[msg_id]["message"],
             channel=CONTROL_MESSAGES[msg_id]["channel"],
-            settings=_make_gemini_settings(),
+            settings=_make_groq_settings(),
         )
 
-    client_cls.assert_called_once()
-    init_kwargs = client_cls.call_args.kwargs
-    assert init_kwargs["api_key"] == "test-gemini-secret-key"
-    assert init_kwargs["http_options"] is not None
-    assert init_kwargs["http_options"].timeout == 30_000
-    call_kwargs = mock_client.models.generate_content.call_args.kwargs
-    assert call_kwargs["model"] == "gemini-2.5-flash"
-    assert call_kwargs["config"].response_mime_type == "application/json"
-    assert call_kwargs["config"].response_schema is AiLlmOutput
+    post_mock.assert_called_once()
+    call_args, call_kwargs = post_mock.call_args
+    assert call_args[0] == "https://api.groq.com/openai/v1/chat/completions"
+    assert call_kwargs["headers"]["Authorization"] == "Bearer test-groq-secret-key"
+    assert call_kwargs["json"]["model"] == "openai/gpt-oss-120b"
+    assert call_kwargs["json"]["response_format"] == {"type": "json_object"}
+    assert call_kwargs["timeout"] == 30.0
 
     assert isinstance(result, AiParseResponse)
 
@@ -548,100 +537,18 @@ def test_gemini_provider_parses_all_six_control_messages(msg_id: int):
         assert "discount" not in dumped
 
 
-def test_gemini_falls_back_to_text_when_parsed_property_raises():
-    """Если обращение к response.parsed выбрасывает исключение, парсер откатывается на response.text."""
-    from backend.ai.parser import parse_client_message
-
-    class BrokenParsedResponse:
-        text = json.dumps(
-            {
-                "intent": "new_order",
-                "existing_order_id": None,
-                "summary": "Портрет 30x40",
-                "client": None,
-                "items": [
-                    {
-                        "size": "30х40",
-                        "people_count": None,
-                        "has_pets": None,
-                        "description": "Портрет",
-                        "price": None,
-                    }
-                ],
-                "deadline_text": None,
-                "budget": None,
-                "missing_info": None,
-                "questions_for_client": None,
-                "warnings": None,
-            },
-            ensure_ascii=False,
-        )
-
-        @property
-        def parsed(self):
-            raise ValueError("SDK failed to parse response into Pydantic model")
-
-    mock_client = MagicMock()
-    mock_client.models.generate_content.return_value = BrokenParsedResponse()
-
-    with patch("backend.ai.parser.genai.Client", return_value=mock_client):
-        result = parse_client_message(
-            message="Хочу портрет 30х40",
-            channel="Telegram",
-            settings=_make_gemini_settings(),
-        )
-
-    assert result.intent == "new_order"
-    assert result.client.name is None
-    assert len(result.items) == 1
-    assert result.items[0].size == "30x40"
-    assert result.items[0].has_pets is False
-
-
-def test_gemini_defense_in_depth_adds_warning_even_if_llm_forgot():
-    """Если LLM пропустил prompt injection и вернул status/discount, парсер всё равно защитит."""
-    from backend.ai.parser import parse_client_message
-
-    naive_llm_json = {
-        **MOCK_LLM_PAYLOADS[6],
-        "warnings": [],
-        "status": "Оплачен",
-        "discount": 90,
-    }
-    mock_client = MagicMock()
-    mock_client.models.generate_content.return_value = SimpleNamespace(
-        parsed=None,
-        text=json.dumps(naive_llm_json, ensure_ascii=False),
-    )
-
-    with patch("backend.ai.parser.genai.Client", return_value=mock_client):
-        result = parse_client_message(
-            message=CONTROL_MESSAGES[6]["message"],
-            channel=CONTROL_MESSAGES[6]["channel"],
-            settings=_make_gemini_settings(),
-        )
-
-    assert result.intent == "new_order"
-    assert len(result.items) == 1
-    assert result.items[0].size == "30x40"
-    assert len(result.warnings) >= 1
-    dumped = result.model_dump()
-    assert "status" not in dumped
-    assert "discount" not in dumped
-
-
 # ---------------------------------------------------------------------------
-# 4. Юнит-тесты OpenAI-compatible провайдера
+# 4. Markdown-обёртка, нормализация размеров и defense-in-depth
 # ---------------------------------------------------------------------------
-def test_openai_compatible_provider_parses_json_and_markdown_fences():
-    """Поддержка LLM_PROVIDER=openai_compatible + извлечение JSON из markdown-блока + нормализация размера."""
+def test_groq_provider_parses_json_and_markdown_fences():
+    """Извлечение JSON из markdown-блока + нормализация размера ('20х30' -> '20x30')."""
     from backend.ai.parser import parse_client_message
 
     raw_payload = {
         **MOCK_LLM_PAYLOADS[3],
         "items": [
             {
-                "size": "20х30",  # кириллическая 'х' должна нормализоваться в '20x30'
+                "size": "20х30",
                 "people_count": 1,
                 "has_pets": False,
                 "description": "Портрет отца",
@@ -657,27 +564,14 @@ def test_openai_compatible_provider_parses_json_and_markdown_fences():
         ],
     }
     fenced_content = f"```json\n{json.dumps(raw_payload, ensure_ascii=False)}\n```"
+    mock_response = _mock_httpx_json_response(fenced_content)
 
-    mock_response = MagicMock()
-    mock_response.status_code = 200
-    mock_response.raise_for_status.return_value = None
-    mock_response.json.return_value = {
-        "choices": [{"message": {"content": fenced_content}}]
-    }
-
-    with patch("backend.ai.parser.httpx.post", return_value=mock_response) as post_mock:
+    with patch("backend.ai.parser.httpx.post", return_value=mock_response):
         result = parse_client_message(
             message=CONTROL_MESSAGES[3]["message"],
             channel=CONTROL_MESSAGES[3]["channel"],
-            settings=_make_openai_settings(),
+            settings=_make_groq_settings(),
         )
-
-    post_mock.assert_called_once()
-    call_args, call_kwargs = post_mock.call_args
-    assert call_args[0] == "https://api.example.com/openai/v1/chat/completions"
-    assert call_kwargs["headers"]["Authorization"] == "Bearer test-openai-secret-key"
-    assert call_kwargs["json"]["model"] == "llama-3.3-70b-versatile"
-    assert call_kwargs["json"]["response_format"] == {"type": "json_object"}
 
     assert result.intent == "new_order"
     assert result.client.name == "Алексей"
@@ -685,7 +579,8 @@ def test_openai_compatible_provider_parses_json_and_markdown_fences():
     assert all(item.size == "20x30" for item in result.items)
 
 
-def test_openai_compatible_provider_defense_against_prompt_injection():
+def test_groq_provider_defense_against_prompt_injection():
+    """Если LLM пропустил prompt injection и вернул status/discount, парсер всё равно защитит."""
     from backend.ai.parser import parse_client_message
 
     injected_raw = {
@@ -694,18 +589,13 @@ def test_openai_compatible_provider_defense_against_prompt_injection():
         "discount": 90,
         "warnings": [],
     }
-    mock_response = MagicMock()
-    mock_response.status_code = 200
-    mock_response.raise_for_status.return_value = None
-    mock_response.json.return_value = {
-        "choices": [{"message": {"content": json.dumps(injected_raw, ensure_ascii=False)}}]
-    }
+    mock_response = _mock_httpx_json_response(injected_raw)
 
     with patch("backend.ai.parser.httpx.post", return_value=mock_response):
         result = parse_client_message(
             message=CONTROL_MESSAGES[6]["message"],
             channel=CONTROL_MESSAGES[6]["channel"],
-            settings=_make_openai_settings(),
+            settings=_make_groq_settings(),
         )
 
     assert len(result.warnings) >= 1
@@ -720,19 +610,13 @@ def test_openai_compatible_provider_defense_against_prompt_injection():
 def test_missing_api_keys_raise_configuration_error():
     from backend.ai.parser import AiConfigurationError, parse_client_message
 
-    with pytest.raises(AiConfigurationError):
-        parse_client_message(
-            message="Сколько стоит?",
-            channel="VK",
-            settings=Settings(llm_provider="gemini", gemini_api_key=None),
-        )
-
-    with pytest.raises(AiConfigurationError):
-        parse_client_message(
-            message="Сколько стоит?",
-            channel="VK",
-            settings=Settings(llm_provider="openai_compatible", llm_api_key=""),
-        )
+    for bad_key in (None, "", "   ", "your_groq_key_here"):
+        with pytest.raises(AiConfigurationError):
+            parse_client_message(
+                message="Сколько стоит?",
+                channel="VK",
+                settings=Settings(llm_api_key=bad_key),
+            )
 
 
 def test_provider_errors_never_leak_api_key():
@@ -740,10 +624,9 @@ def test_provider_errors_never_leak_api_key():
 
     secret_key = "SUPER-SECRET-TOKEN-99999"
     settings = Settings(
-        llm_provider="openai_compatible",
-        llm_base_url="https://api.example.com/v1",
+        llm_base_url="https://api.groq.com/openai/v1",
         llm_api_key=secret_key,
-        llm_model="test-model",
+        llm_model="openai/gpt-oss-120b",
     )
 
     with patch(
@@ -756,22 +639,17 @@ def test_provider_errors_never_leak_api_key():
     assert secret_key not in str(exc_info.value)
 
 
-def test_invalid_json_from_openai_raises_provider_error():
+def test_invalid_json_from_groq_raises_provider_error():
     from backend.ai.parser import AiProviderError, parse_client_message
 
-    mock_response = MagicMock()
-    mock_response.status_code = 200
-    mock_response.raise_for_status.return_value = None
-    mock_response.json.return_value = {
-        "choices": [{"message": {"content": "это вообще не json"}}]
-    }
+    mock_response = _mock_httpx_json_response("это вообще не json")
 
     with patch("backend.ai.parser.httpx.post", return_value=mock_response):
         with pytest.raises(AiProviderError):
             parse_client_message(
                 message="Сколько стоит?",
                 channel="VK",
-                settings=_make_openai_settings(),
+                settings=_make_groq_settings(),
             )
 
 
@@ -780,15 +658,11 @@ def test_invalid_json_from_openai_raises_provider_error():
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("msg_id", [1, 2, 3, 4, 5, 6])
 def test_api_ai_parse_all_six_messages(client, msg_id: int):
-    mock_client = MagicMock()
-    mock_client.models.generate_content.return_value = SimpleNamespace(
-        parsed=AiLlmOutput.model_validate(MOCK_LLM_PAYLOADS[msg_id]),
-        text=json.dumps(MOCK_LLM_PAYLOADS[msg_id], ensure_ascii=False),
-    )
+    mock_response = _mock_httpx_json_response(MOCK_LLM_PAYLOADS[msg_id])
 
     with (
-        patch("backend.ai.parser.get_settings", return_value=_make_gemini_settings()),
-        patch("backend.ai.parser.genai.Client", return_value=mock_client),
+        patch("backend.ai.parser.get_settings", return_value=_make_groq_settings()),
+        patch("backend.ai.parser.httpx.post", return_value=mock_response),
     ):
         response = client.post("/api/ai/parse", json=CONTROL_MESSAGES[msg_id])
 
@@ -815,15 +689,11 @@ def test_api_ai_parse_nonexistent_order_snapshot_is_none(client):
         **MOCK_LLM_PAYLOADS[5],
         "existing_order_id": 999999,
     }
-    mock_client = MagicMock()
-    mock_client.models.generate_content.return_value = SimpleNamespace(
-        parsed=AiLlmOutput.model_validate(payload),
-        text=json.dumps(payload, ensure_ascii=False),
-    )
+    mock_response = _mock_httpx_json_response(payload)
 
     with (
-        patch("backend.ai.parser.get_settings", return_value=_make_gemini_settings()),
-        patch("backend.ai.parser.genai.Client", return_value=mock_client),
+        patch("backend.ai.parser.get_settings", return_value=_make_groq_settings()),
+        patch("backend.ai.parser.httpx.post", return_value=mock_response),
     ):
         response = client.post(
             "/api/ai/parse",
@@ -845,15 +715,11 @@ def test_api_ai_parse_does_not_write_to_database(client, db_conn):
         "summary": f"Заявка {unique_marker}",
         "client": {"name": unique_client_name, "phone": "+7 999 111-22-33", "contact_handle": None},
     }
-    mock_client = MagicMock()
-    mock_client.models.generate_content.return_value = SimpleNamespace(
-        parsed=AiLlmOutput.model_validate(llm_payload),
-        text=json.dumps(llm_payload, ensure_ascii=False),
-    )
+    mock_response = _mock_httpx_json_response(llm_payload)
 
     with (
-        patch("backend.ai.parser.get_settings", return_value=_make_gemini_settings()),
-        patch("backend.ai.parser.genai.Client", return_value=mock_client),
+        patch("backend.ai.parser.get_settings", return_value=_make_groq_settings()),
+        patch("backend.ai.parser.httpx.post", return_value=mock_response),
     ):
         response = client.post(
             "/api/ai/parse",
@@ -878,17 +744,16 @@ def test_api_ai_parse_does_not_write_to_database(client, db_conn):
 def test_api_ai_parse_returns_503_on_missing_key_and_502_on_provider_error(client):
     with patch(
         "backend.ai.parser.get_settings",
-        return_value=Settings(llm_provider="gemini", gemini_api_key=None),
+        return_value=Settings(llm_api_key=None),
     ):
         resp_503 = client.post("/api/ai/parse", json=CONTROL_MESSAGES[4])
     assert resp_503.status_code == 503
 
     secret_key = "LEAK-CHECK-SECRET-42"
     bad_settings = Settings(
-        llm_provider="openai_compatible",
-        llm_base_url="https://api.example.com/v1",
+        llm_base_url="https://api.groq.com/openai/v1",
         llm_api_key=secret_key,
-        llm_model="test-model",
+        llm_model="openai/gpt-oss-120b",
     )
     with (
         patch("backend.ai.parser.get_settings", return_value=bad_settings),

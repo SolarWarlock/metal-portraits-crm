@@ -1,4 +1,4 @@
-"""Модуль ИИ-разбора клиентских сообщений (Gemini + OpenAI-compatible)."""
+"""Модуль ИИ-разбора клиентских сообщений (Groq OpenAI-compatible API)."""
 
 from backend.ai.parser import (
     AiConfigurationError,

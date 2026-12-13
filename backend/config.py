@@ -1,7 +1,6 @@
 """Конфигурация приложения из переменных окружения (.env)."""
 
 from functools import lru_cache
-from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -19,10 +18,6 @@ class Settings(BaseSettings):
 
     db_pool_min_size: int = 1
     db_pool_max_size: int = 10
-
-    llm_provider: Literal["gemini", "openai_compatible"] = "gemini"
-    gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.5-flash"
 
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_api_key: str | None = None

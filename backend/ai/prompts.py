@@ -42,8 +42,8 @@ SYSTEM_PROMPT = """Ты — ИИ-ассистент мастерской мет�
 """
 
 
-def build_openai_system_prompt() -> str:
-    """Дополняет SYSTEM_PROMPT компактной JSON-схемой для OpenAI-compatible провайдеров."""
+def build_groq_system_prompt() -> str:
+    """Дополняет SYSTEM_PROMPT компактной JSON-схемой для Groq Chat Completions API."""
     schema_json = json.dumps(
         AiLlmOutput.model_json_schema(),
         ensure_ascii=False,

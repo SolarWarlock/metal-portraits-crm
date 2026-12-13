@@ -47,7 +47,7 @@ metal-portraits-crm/
 │   │   └── analytics.py        # Парсер и исполнитель db/analytics.sql
 │   └── ai/
 │       ├── prompts.py          # Системный промпт + защита от prompt injection
-│       └── parser.py           # Клиент Gemini (google-genai) + OpenAI-compatible fallback
+│       └── parser.py           # Клиент Groq API (OpenAI-compatible Chat Completions)
 ├── frontend/
 │   ├── Dockerfile
 │   ├── nginx.conf              # Раздача SPA + proxy /api/ -> http://backend:8000/api/
@@ -316,14 +316,9 @@ metal-portraits-crm/
 ```env
 DATABASE_URL=postgresql://crm:crm@db:5432/crm
 
-# Варианты: gemini | openai_compatible
-LLM_PROVIDER=gemini
-GEMINI_API_KEY=your_gemini_key_here
-GEMINI_MODEL=gemini-2.5-flash
-
-# Используется при LLM_PROVIDER=openai_compatible (Groq, OpenRouter и др.)
+# Groq API (OpenAI-compatible Chat Completions)
 LLM_BASE_URL=https://api.groq.com/openai/v1
-LLM_API_KEY=
+LLM_API_KEY=your_groq_key_here
 LLM_MODEL=openai/gpt-oss-120b
 ```
 

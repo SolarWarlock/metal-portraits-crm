@@ -15,7 +15,7 @@
 - **БД:** PostgreSQL 16. Схема — чистый SQL в `db/schema.sql`, аналитика — чистый SQL в `db/analytics.sql`, представления для BI — `db/views.sql`.
 - **Бэкенд:** Python 3.12, FastAPI, Pydantic v2, `psycopg` (v3) + `psycopg_pool`.
   - **ЗАПРЕЩЕНО:** использовать ORM (SQLAlchemy ORM, Tortoise, Django ORM и т.д.) для аналитических запросов. Для простоты и прозрачности используем чистый SQL через `psycopg` во всём бэкенде.
-- **ИИ-слой:** `google-genai` (Gemini 2.5 Flash, Structured Outputs) + поддержка любого OpenAI-совместимого провайдера (Groq, OpenRouter и др.) через переменные окружения (`LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`).
+- **ИИ-слой:** Groq API (`openai/gpt-oss-120b`, OpenAI-compatible Chat Completions через `httpx` + Pydantic v2) с настройкой через переменные окружения (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`).
 - **Фронтенд:** React + TypeScript + Vite + Tailwind CSS + Recharts + Lucide. Фронтенд взаимодействует с бэкендом строго через REST API (`/api/...`).
 - **Инфраструктура:** Docker Compose (`db`, `backend`, `frontend` по умолчанию; `metabase` — строго в отдельном профиле `profiles: ["bi"]` с `JAVA_OPTS="-Xmx768m"`).
 - **Тесты:** `pytest` + `httpx`.

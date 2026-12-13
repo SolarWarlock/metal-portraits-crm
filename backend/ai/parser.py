@@ -1,4 +1,4 @@
-"""Парсер клиентских сообщений с поддержкой Gemini (google-genai) и OpenAI-compatible API."""
+"""Парсер клиентских сообщений на базе Groq API (OpenAI-compatible Chat Completions)."""
 
 from __future__ import annotations
 
@@ -9,13 +9,10 @@ from collections.abc import Iterable
 from typing import Any
 
 import httpx
-from google import genai
-from google.genai import types
 from pydantic import ValidationError
 
 from backend.ai.prompts import (
-    SYSTEM_PROMPT,
-    build_openai_system_prompt,
+    build_groq_system_prompt,
     build_user_prompt,
     detect_prompt_injection_warnings,
     has_injection_warning,
@@ -176,68 +173,21 @@ def _apply_post_processing(llm_output: AiLlmOutput, raw_message: str) -> AiLlmOu
     )
 
 
-def _call_gemini(user_prompt: str, settings: Settings) -> AiLlmOutput:
-    """Вызывает Gemini API через google-genai со Structured Outputs (response_schema=AiLlmOutput)."""
-    if (
-        not settings.gemini_api_key
-        or not settings.gemini_api_key.strip()
-        or settings.gemini_api_key.strip() == "your_gemini_key_here"
-    ):
-        raise AiConfigurationError("GEMINI_API_KEY is not configured.")
-
-    secrets = (settings.gemini_api_key,)
-    try:
-        client = genai.Client(
-            api_key=settings.gemini_api_key,
-            http_options=types.HttpOptions(timeout=30_000),
-        )
-        response = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=user_prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                response_mime_type="application/json",
-                response_schema=AiLlmOutput,
-                temperature=0.1,
-            ),
-        )
-    except AiParserError:
-        raise
-    except Exception as exc:
-        safe_msg = _sanitize_error_message(str(exc), secrets)
-        logger.warning("Gemini API call failed: %s", safe_msg)
-        raise AiProviderError(f"Gemini provider request failed: {safe_msg}") from None
-
-    try:
-        parsed_obj = getattr(response, "parsed", None)
-    except Exception:
-        logger.debug("Gemini response.parsed access failed; falling back to response.text.")
-        parsed_obj = None
-
-    try:
-        if isinstance(parsed_obj, AiLlmOutput):
-            return AiLlmOutput.model_validate(parsed_obj.model_dump())
-        if isinstance(parsed_obj, dict):
-            return AiLlmOutput.model_validate(_coerce_llm_dict(parsed_obj))
-
-        raw_text = getattr(response, "text", None) or ""
-        data = _extract_json_object(raw_text)
-        return AiLlmOutput.model_validate(_coerce_llm_dict(data))
-    except ValidationError as exc:
-        raise AiProviderError(f"Gemini output failed schema validation: {exc.error_count()} errors") from None
+_PLACEHOLDER_KEYS = frozenset({"your_groq_key_here", "your_api_key", "your_key_here"})
 
 
-def _call_openai_compatible(user_prompt: str, settings: Settings) -> AiLlmOutput:
-    """Вызывает OpenAI-compatible Chat Completions API через httpx с JSON-валидацией."""
-    if not settings.llm_api_key or not settings.llm_api_key.strip():
-        raise AiConfigurationError("LLM_API_KEY is not configured for openai_compatible provider.")
+def _call_groq(user_prompt: str, settings: Settings) -> AiLlmOutput:
+    """Вызывает Groq Chat Completions API через httpx с JSON-валидацией."""
+    api_key = (settings.llm_api_key or "").strip()
+    if not api_key or api_key in _PLACEHOLDER_KEYS:
+        raise AiConfigurationError("LLM_API_KEY is not configured for Groq.")
     if not settings.llm_base_url or not settings.llm_base_url.strip():
-        raise AiConfigurationError("LLM_BASE_URL is not configured for openai_compatible provider.")
+        raise AiConfigurationError("LLM_BASE_URL is not configured for Groq.")
 
     secrets = (settings.llm_api_key,)
     endpoint = f"{settings.llm_base_url.rstrip('/')}/chat/completions"
     headers = {
-        "Authorization": f"Bearer {settings.llm_api_key}",
+        "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
     body = {
@@ -245,7 +195,7 @@ def _call_openai_compatible(user_prompt: str, settings: Settings) -> AiLlmOutput
         "temperature": 0.1,
         "response_format": {"type": "json_object"},
         "messages": [
-            {"role": "system", "content": build_openai_system_prompt()},
+            {"role": "system", "content": build_groq_system_prompt()},
             {"role": "user", "content": user_prompt},
         ],
     }
@@ -256,31 +206,31 @@ def _call_openai_compatible(user_prompt: str, settings: Settings) -> AiLlmOutput
         payload = response.json()
     except httpx.HTTPStatusError as exc:
         safe_msg = _sanitize_error_message(
-            f"HTTP {exc.response.status_code} from LLM provider", secrets
+            f"HTTP {exc.response.status_code} from Groq API", secrets
         )
-        logger.warning("OpenAI-compatible provider HTTP error: %s", safe_msg)
+        logger.warning("Groq API HTTP error: %s", safe_msg)
         raise AiProviderError(safe_msg) from None
     except httpx.HTTPError as exc:
         safe_msg = _sanitize_error_message(str(exc), secrets)
-        logger.warning("OpenAI-compatible provider network error: %s", safe_msg)
-        raise AiProviderError(f"LLM provider network error: {safe_msg}") from None
+        logger.warning("Groq API network error: %s", safe_msg)
+        raise AiProviderError(f"Groq API network error: {safe_msg}") from None
     except ValueError:
-        raise AiProviderError("LLM provider returned non-JSON HTTP body.") from None
+        raise AiProviderError("Groq API returned non-JSON HTTP body.") from None
 
     try:
         content = payload["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):
-        raise AiProviderError("Unexpected response structure from OpenAI-compatible provider.") from None
+        raise AiProviderError("Unexpected response structure from Groq API.") from None
 
     if not isinstance(content, str):
-        raise AiProviderError("LLM message content must be a JSON string.")
+        raise AiProviderError("Groq message content must be a JSON string.")
 
     data = _extract_json_object(content)
     try:
         return AiLlmOutput.model_validate(_coerce_llm_dict(data))
     except ValidationError as exc:
         raise AiProviderError(
-            f"OpenAI-compatible output failed schema validation: {exc.error_count()} errors"
+            f"Groq output failed schema validation: {exc.error_count()} errors"
         ) from None
 
 
@@ -308,16 +258,10 @@ def parse_client_message(
     channel: OrderChannel = "Telegram",
     settings: Settings | None = None,
 ) -> AiParseResponse:
-    """Разбирает сообщение клиента в структурированный AiParseResponse (read-only для БД)."""
+    """Разбирает сообщение клиента через Groq в структурированный AiParseResponse (read-only для БД)."""
     cfg = settings or get_settings()
     user_prompt = build_user_prompt(message=message, channel=channel)
-
-    if cfg.llm_provider == "gemini":
-        llm_output = _call_gemini(user_prompt=user_prompt, settings=cfg)
-    elif cfg.llm_provider == "openai_compatible":
-        llm_output = _call_openai_compatible(user_prompt=user_prompt, settings=cfg)
-    else:
-        raise AiConfigurationError(f"Unsupported LLM_PROVIDER: {cfg.llm_provider}")
+    llm_output = _call_groq(user_prompt=user_prompt, settings=cfg)
 
     processed = _apply_post_processing(llm_output=llm_output, raw_message=message)
 
