@@ -139,3 +139,12 @@ docker run --rm --network aura_default --env-file .env -v "${PWD}:/app" -w /app 
 ```bash
 npx tsc --noEmit && npm run build
 ```
+
+## Деплой (Neon, Render, Vercel).
+
+Связка работает на бесплатных тарифах. База живёт в Neon, API крутится в Render по файлу `render.yaml`, а статика лежит на Vercel.
+
+1. **Neon (PostgreSQL 16).** Создайте проект и скопируйте строку подключения с `sslmode=require`. Таблицы и 200 заказов создадутся сами при первом старте бэкенда.
+2. **Render (FastAPI).** Подключите репозиторий через Blueprint (`render.yaml`). Укажите `DATABASE_URL` из Neon, `LLM_API_KEY` от Groq и временный `CORS_ORIGINS` (`http://localhost:3000`).
+3. **Vercel (React).** Создайте проект с Root Directory `frontend` (фреймворк Vite). Добавьте переменную `VITE_API_BASE` со значением `https://<имя-сервиса>.onrender.com/api` и запустите сборку.
+4. **Финал.** Впишите выданный домен Vercel в `CORS_ORIGINS` на Render (без слеша в конце). После перезапуска API фронтенд и база свяжутся по HTTPS.

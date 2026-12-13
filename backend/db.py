@@ -33,6 +33,7 @@ def init_pool() -> ConnectionPool:
         min_size=settings.db_pool_min_size,
         max_size=settings.db_pool_max_size,
         kwargs={"row_factory": dict_row},
+        check=ConnectionPool.check_connection,
         open=True,
     )
     _pool.wait()
