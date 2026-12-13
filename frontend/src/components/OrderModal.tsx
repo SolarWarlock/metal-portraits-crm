@@ -7,6 +7,8 @@ import {
   Clock,
   ExternalLink,
   FileEdit,
+  Frame,
+  Gift,
   History,
   Image as ImageIcon,
   Loader2,
@@ -364,6 +366,18 @@ export default function OrderModal({
                               <span className="inline-flex items-center gap-1 text-xs text-amber-200 bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 rounded-md">
                                 <PawPrint className="w-3 h-3" />
                                 <span>Есть питомцы</span>
+                              </span>
+                            )}
+                            {item.has_frame && (
+                              <span className="inline-flex items-center gap-1 text-xs text-sky-200 bg-sky-500/15 border border-sky-400/30 px-2 py-0.5 rounded-md">
+                                <Frame className="w-3 h-3" />
+                                <span>С рамой</span>
+                              </span>
+                            )}
+                            {item.is_gift && (
+                              <span className="inline-flex items-center gap-1 text-xs text-fuchsia-200 bg-fuchsia-500/15 border border-fuchsia-400/30 px-2 py-0.5 rounded-md">
+                                <Gift className="w-3 h-3" />
+                                <span>Подарок</span>
                               </span>
                             )}
                           </div>

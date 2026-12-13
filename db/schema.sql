@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS order_items (
     size VARCHAR(50),
     people_count INTEGER CHECK (people_count IS NULL OR people_count >= 0),
     has_pets BOOLEAN NOT NULL DEFAULT FALSE,
+    has_frame BOOLEAN NOT NULL DEFAULT FALSE,
+    is_gift BOOLEAN NOT NULL DEFAULT FALSE,
     description TEXT,
     price NUMERIC(12, 2) CHECK (price IS NULL OR price >= 0)
 );

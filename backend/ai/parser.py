@@ -99,8 +99,12 @@ def _coerce_llm_dict(data: dict[str, Any]) -> dict[str, Any]:
     if isinstance(coerced.get("items"), list):
         normalized_items: list[Any] = []
         for item in coerced["items"]:
-            if isinstance(item, dict) and item.get("has_pets") is None:
-                item = {**item, "has_pets": False}
+            if isinstance(item, dict):
+                updated_item = dict(item)
+                for flag_field in ("has_pets", "has_frame", "is_gift"):
+                    if updated_item.get(flag_field) is None:
+                        updated_item[flag_field] = False
+                item = updated_item
             normalized_items.append(item)
         coerced["items"] = normalized_items
 
@@ -239,7 +243,19 @@ def fetch_existing_order_snapshot(order_id: int) -> ExistingOrderSnapshot | None
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, status, updated_at FROM orders WHERE id = %s",
+                """
+                SELECT
+                    o.id,
+                    o.status,
+                    o.updated_at,
+                    o.deadline_text,
+                    o.budget,
+                    COALESCE(COUNT(oi.id), 0)::INT AS items_count
+                FROM orders o
+                LEFT JOIN order_items oi ON oi.order_id = o.id
+                WHERE o.id = %s
+                GROUP BY o.id
+                """,
                 (order_id,),
             )
             row = cur.fetchone()
@@ -250,6 +266,9 @@ def fetch_existing_order_snapshot(order_id: int) -> ExistingOrderSnapshot | None
         id=row["id"],
         status=row["status"],
         updated_at=row["updated_at"],
+        deadline_text=row["deadline_text"],
+        budget=float(row["budget"]) if row["budget"] is not None else None,
+        items_count=int(row["items_count"]),
     )
 
 

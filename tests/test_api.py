@@ -394,3 +394,51 @@ def test_create_order_with_unpriced_item_sets_zero_total(
         assert len(data["items"]) == 1
         assert data["items"][0]["price"] is None
 
+
+def test_create_order_preserves_item_tags(client: TestClient) -> None:
+    with managed_records() as (order_ids, client_ids):
+        resp = client.post(
+            "/api/orders",
+            json={
+                "channel": "Telegram",
+                "client": {"name": "Тест тегов"},
+                "items": [
+                    {
+                        "size": "30x40",
+                        "people_count": 2,
+                        "has_pets": True,
+                        "has_frame": True,
+                        "is_gift": True,
+                        "description": "Подарочный портрет в раме с питомцем",
+                        "price": 9500.0,
+                    },
+                    {
+                        "size": "20x30",
+                        "people_count": 1,
+                        "description": "Стандартный портрет без доп. тегов",
+                        "price": 5500.0,
+                    },
+                ],
+            },
+        )
+        assert resp.status_code == 201
+        data = resp.json()
+        order_ids.append(data["id"])
+        client_ids.append(data["client"]["id"])
+
+        assert len(data["items"]) == 2
+        assert data["items"][0]["has_pets"] is True
+        assert data["items"][0]["has_frame"] is True
+        assert data["items"][0]["is_gift"] is True
+        assert data["items"][1]["has_pets"] is False
+        assert data["items"][1]["has_frame"] is False
+        assert data["items"][1]["is_gift"] is False
+
+        detail_resp = client.get(f"/api/orders/{data['id']}")
+        assert detail_resp.status_code == 200
+        detail = detail_resp.json()
+        assert detail["items"][0]["has_frame"] is True
+        assert detail["items"][0]["is_gift"] is True
+        assert detail["items"][1]["has_frame"] is False
+        assert detail["items"][1]["is_gift"] is False
+

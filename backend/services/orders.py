@@ -67,7 +67,7 @@ def _fetch_order_detail(conn: psycopg.Connection, order_id: int) -> OrderDetail 
 
         cur.execute(
             """
-            SELECT id, size, people_count, has_pets, description, price
+            SELECT id, size, people_count, has_pets, has_frame, is_gift, description, price
             FROM order_items
             WHERE order_id = %s
             ORDER BY id ASC
@@ -111,6 +111,8 @@ def _fetch_order_detail(conn: psycopg.Connection, order_id: int) -> OrderDetail 
                 size=row["size"],
                 people_count=row["people_count"],
                 has_pets=row["has_pets"],
+                has_frame=row["has_frame"],
+                is_gift=row["is_gift"],
                 description=row["description"],
                 price=float(row["price"]) if row["price"] is not None else None,
             )
@@ -282,16 +284,20 @@ def create_order(payload: OrderCreate) -> OrderDetail:
                         size,
                         people_count,
                         has_pets,
+                        has_frame,
+                        is_gift,
                         description,
                         price
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         order_id,
                         item.size,
                         item.people_count,
                         item.has_pets,
+                        item.has_frame,
+                        item.is_gift,
                         item.description,
                         item.price,
                     ),

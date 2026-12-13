@@ -27,6 +27,8 @@ interface DraftItemRow {
   size: string;
   people_count: string;
   has_pets: boolean;
+  has_frame: boolean;
+  is_gift: boolean;
   description: string;
   price: string;
 }
@@ -92,6 +94,8 @@ export default function CreateOrderModal({
         size: "",
         people_count: "",
         has_pets: false,
+        has_frame: false,
+        is_gift: false,
         description: "",
         price: "",
       },
@@ -126,6 +130,8 @@ export default function CreateOrderModal({
           `Кол-во людей (изделие #${idx + 1})`
         ),
         has_pets: row.has_pets,
+        has_frame: row.has_frame,
+        is_gift: row.is_gift,
         description: row.description.trim() || null,
         price: parseOptionalNumber(row.price, `Цена (изделие #${idx + 1})`),
       }));
@@ -507,7 +513,7 @@ export default function CreateOrderModal({
                         />
                       </div>
 
-                      <div className="sm:col-span-4 pt-4">
+                      <div className="sm:col-span-4 pt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                         <label className="inline-flex items-center gap-2 text-xs text-aura-platinum cursor-pointer select-none">
                           <input
                             type="checkbox"
@@ -518,6 +524,30 @@ export default function CreateOrderModal({
                             className="w-4 h-4 rounded border-aura-border bg-aura-obsidian text-emerald-500 focus:ring-emerald-400/30"
                           />
                           <span>На фото есть питомцы</span>
+                        </label>
+
+                        <label className="inline-flex items-center gap-2 text-xs text-aura-platinum cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={item.has_frame}
+                            onChange={(e) =>
+                              updateItem(item.uid, "has_frame", e.target.checked)
+                            }
+                            className="w-4 h-4 rounded border-aura-border bg-aura-obsidian text-sky-400 focus:ring-sky-400/30"
+                          />
+                          <span>С рамой</span>
+                        </label>
+
+                        <label className="inline-flex items-center gap-2 text-xs text-aura-platinum cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={item.is_gift}
+                            onChange={(e) =>
+                              updateItem(item.uid, "is_gift", e.target.checked)
+                            }
+                            className="w-4 h-4 rounded border-aura-border bg-aura-obsidian text-fuchsia-400 focus:ring-fuchsia-400/30"
+                          />
+                          <span>Подарок</span>
                         </label>
                       </div>
                     </div>

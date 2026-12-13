@@ -35,6 +35,8 @@ export interface OrderItemRead {
   size: string | null;
   people_count: number | null;
   has_pets: boolean;
+  has_frame: boolean;
+  is_gift: boolean;
   description: string | null;
   price: number | null;
 }
@@ -81,6 +83,8 @@ export interface OrderItemCreate {
   size?: string | null;
   people_count?: number | null;
   has_pets?: boolean;
+  has_frame?: boolean;
+  is_gift?: boolean;
   description?: string | null;
   price?: number | null;
 }
@@ -154,6 +158,8 @@ export interface AiParsedItem {
   size: string | null;
   people_count: number | null;
   has_pets: boolean;
+  has_frame: boolean;
+  is_gift: boolean;
   description: string | null;
   price: number | null;
 }
@@ -162,6 +168,9 @@ export interface ExistingOrderSnapshot {
   id: number;
   status: OrderStatus;
   updated_at: string;
+  deadline_text: string | null;
+  budget: number | null;
+  items_count: number;
 }
 
 export interface AiParseResponse {

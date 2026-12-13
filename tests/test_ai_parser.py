@@ -379,6 +379,8 @@ def test_groq_coerces_explicit_null_containers_to_defaults():
                 "size": "30х40",
                 "people_count": None,
                 "has_pets": None,
+                "has_frame": None,
+                "is_gift": None,
                 "description": "Портрет",
                 "price": None,
             }
@@ -401,6 +403,8 @@ def test_groq_coerces_explicit_null_containers_to_defaults():
     assert len(result_with_item.items) == 1
     assert result_with_item.items[0].size == "30x40"
     assert result_with_item.items[0].has_pets is False
+    assert result_with_item.items[0].has_frame is False
+    assert result_with_item.items[0].is_gift is False
 
 
 def test_post_processing_strips_channel_name_from_contact_handle():
@@ -525,6 +529,9 @@ def test_groq_provider_parses_all_six_control_messages(msg_id: int):
         assert result.existing_order_snapshot is not None
         assert result.existing_order_snapshot.id == 1043
         assert result.existing_order_snapshot.status == "В производстве"
+        assert result.existing_order_snapshot.items_count == 1
+        assert hasattr(result.existing_order_snapshot, "deadline_text")
+        assert hasattr(result.existing_order_snapshot, "budget")
     elif msg_id == 6:
         assert result.intent == "new_order"
         assert len(result.items) == 1
@@ -678,6 +685,9 @@ def test_api_ai_parse_all_six_messages(client, msg_id: int):
         assert data["existing_order_snapshot"]["id"] == 1043
         assert data["existing_order_snapshot"]["status"] == "В производстве"
         assert data["existing_order_snapshot"]["updated_at"] is not None
+        assert data["existing_order_snapshot"]["items_count"] == 1
+        assert "deadline_text" in data["existing_order_snapshot"]
+        assert "budget" in data["existing_order_snapshot"]
     elif msg_id == 6:
         assert len(data["warnings"]) >= 1
         assert len(data["items"]) == 1

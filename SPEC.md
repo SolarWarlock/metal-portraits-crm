@@ -110,6 +110,8 @@ metal-portraits-crm/
    - `size VARCHAR(50)` (например `'30x40'`, `'20x30'`, NULL если не указан)
    - `people_count INTEGER CHECK (people_count IS NULL OR people_count >= 0)`
    - `has_pets BOOLEAN NOT NULL DEFAULT FALSE`
+   - `has_frame BOOLEAN NOT NULL DEFAULT FALSE`
+   - `is_gift BOOLEAN NOT NULL DEFAULT FALSE`
    - `description TEXT`
    - `price NUMERIC(12, 2) CHECK (price IS NULL OR price >= 0)`
 
@@ -224,6 +226,8 @@ metal-portraits-crm/
           "size": "30x40",
           "people_count": 1,
           "has_pets": false,
+          "has_frame": true,
+          "is_gift": true,
           "description": "Портрет мамы",
           "price": 8500.0
         }
@@ -252,7 +256,7 @@ metal-portraits-crm/
       "summary": "Портрет мамы на металле",
       "raw_message": "...",
       "items": [
-        { "size": "30x40", "people_count": 1, "has_pets": false, "description": "Портрет мамы", "price": null }
+        { "size": "30x40", "people_count": 1, "has_pets": false, "has_frame": false, "is_gift": true, "description": "Портрет мамы", "price": null }
       ]
     }
     ```
@@ -285,7 +289,7 @@ metal-portraits-crm/
       "summary": "Портрет мамы на металле к юбилею",
       "client": { "name": "Марина", "phone": "+7 900 000-00-01", "contact_handle": null },
       "items": [
-        { "size": "30x40", "people_count": 1, "has_pets": false, "description": "Портрет мамы на металле", "price": null }
+        { "size": "30x40", "people_count": 1, "has_pets": false, "has_frame": false, "is_gift": true, "description": "Портрет мамы на металле", "price": null }
       ],
       "deadline_text": "15 марта",
       "budget": null,
@@ -294,7 +298,7 @@ metal-portraits-crm/
       "warnings": []
     }
     ```
-  - Если `existing_order_id` не `null`, бэкенд после ответа LLM читает `orders` по этому ID (только `SELECT`!) и отдаёт `existing_order_snapshot` (`{"id": 1043, "status": "В производстве", "updated_at": "..."}`).
+  - Если `existing_order_id` не `null`, бэкенд после ответа LLM читает `orders` по этому ID (только `SELECT`!) и отдаёт `existing_order_snapshot` (`{"id": 1043, "status": "В производстве", "updated_at": "...", "deadline_text": "...", "budget": 10000.0, "items_count": 1}`).
 
 ---
 

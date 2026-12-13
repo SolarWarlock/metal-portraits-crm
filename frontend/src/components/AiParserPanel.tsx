@@ -7,6 +7,8 @@ import {
   ClipboardCopy,
   ExternalLink,
   FilePlus2,
+  Frame,
+  Gift,
   HelpCircle,
   Loader2,
   MessageCircleQuestion,
@@ -137,6 +139,8 @@ export default function AiParserPanel({
           size: item.size,
           people_count: item.people_count,
           has_pets: item.has_pets,
+          has_frame: item.has_frame,
+          is_gift: item.is_gift,
           description: item.description,
           price: item.price,
         })),
@@ -399,10 +403,37 @@ export default function AiParserPanel({
                         )}
                       </div>
                       {result.existing_order_snapshot ? (
-                        <p className="text-xs text-sky-200/80">
-                          Последнее обновление:{" "}
-                          {formatDateTime(result.existing_order_snapshot.updated_at)}
-                        </p>
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-sky-100">
+                            <span>
+                              <span className="text-sky-200/75">Изделий:</span>{" "}
+                              <strong className="font-medium text-white">
+                                {result.existing_order_snapshot.items_count === 0
+                                  ? "0 (черновик)"
+                                  : result.existing_order_snapshot.items_count}
+                              </strong>
+                            </span>
+                            <span>
+                              <span className="text-sky-200/75">Бюджет:</span>{" "}
+                              <strong className="font-medium text-white tabular-nums">
+                                {result.existing_order_snapshot.budget !== null
+                                  ? formatCurrency(result.existing_order_snapshot.budget)
+                                  : "Не указан"}
+                              </strong>
+                            </span>
+                            <span>
+                              <span className="text-sky-200/75">Срок:</span>{" "}
+                              <strong className="font-medium text-white">
+                                {result.existing_order_snapshot.deadline_text ??
+                                  "Не указан"}
+                              </strong>
+                            </span>
+                          </div>
+                          <p className="text-xs text-sky-200/80">
+                            Последнее обновление:{" "}
+                            {formatDateTime(result.existing_order_snapshot.updated_at)}
+                          </p>
+                        </div>
                       ) : (
                         <p className="text-xs text-sky-200/80">
                           Упомянут номер заказа #{result.existing_order_id} (карточка не
@@ -436,73 +467,84 @@ export default function AiParserPanel({
               </div>
 
               {/* Extracted Client & Order fields */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="aura-panel p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-aura-mist">
-                    <User className="w-3.5 h-3.5" />
-                    <span>Данные клиента</span>
-                  </div>
-                  <dl className="space-y-2 text-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-aura-mist">Имя</dt>
-                      <dd className="text-right font-medium text-white">
-                        {result.client.name ?? (
-                          <span className="aura-null-pill">Не указано</span>
-                        )}
-                      </dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-aura-mist">Телефон</dt>
-                      <dd className="text-right text-aura-ivory">
-                        {result.client.phone ?? (
-                          <span className="aura-null-pill">Не указано</span>
-                        )}
-                      </dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-aura-mist">Ник / контакт</dt>
-                      <dd className="text-right text-aura-ivory">
-                        {result.client.contact_handle ?? (
-                          <span className="aura-null-pill">Не указано</span>
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                  <span className="text-xs uppercase tracking-[0.18em] text-emerald-200 font-medium">
+                    Извлечено из сообщения
+                  </span>
+                  <span className="text-[11px] text-aura-mist">
+                    Данные из текста клиента (не карточка из БД)
+                  </span>
                 </div>
 
-                <div className="aura-panel p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-aura-mist">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Параметры заказа</span>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="aura-panel p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-aura-mist">
+                      <User className="w-3.5 h-3.5" />
+                      <span>Данные клиента</span>
+                    </div>
+                    <dl className="space-y-2 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-aura-mist">Имя</dt>
+                        <dd className="text-right font-medium text-white">
+                          {result.client.name ?? (
+                            <span className="aura-null-pill">Не указано</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-aura-mist">Телефон</dt>
+                        <dd className="text-right text-aura-ivory">
+                          {result.client.phone ?? (
+                            <span className="aura-null-pill">Не указано</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-aura-mist">Ник / контакт</dt>
+                        <dd className="text-right text-aura-ivory">
+                          {result.client.contact_handle ?? (
+                            <span className="aura-null-pill">Не указано</span>
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
                   </div>
-                  <dl className="space-y-2 text-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-aura-mist">Срок</dt>
-                      <dd className="text-right text-white">
-                        {result.deadline_text ?? (
-                          <span className="aura-null-pill">Не указано</span>
-                        )}
-                      </dd>
+
+                  <div className="aura-panel p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-aura-mist">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Параметры заказа</span>
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-aura-mist">Бюджет</dt>
-                      <dd className="text-right text-white tabular-nums">
-                        {result.budget !== null ? (
-                          formatCurrency(result.budget)
-                        ) : (
-                          <span className="aura-null-pill">Не указано</span>
-                        )}
-                      </dd>
-                    </div>
-                    <div className="pt-1 border-t border-aura-border/60">
-                      <dt className="text-xs text-aura-mist mb-1">Резюме</dt>
-                      <dd className="text-xs text-aura-ivory leading-relaxed">
-                        {result.summary ?? (
-                          <span className="aura-null-pill">Не указано</span>
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
+                    <dl className="space-y-2 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-aura-mist">Срок</dt>
+                        <dd className="text-right text-white">
+                          {result.deadline_text ?? (
+                            <span className="aura-null-pill">Не указано</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-aura-mist">Бюджет</dt>
+                        <dd className="text-right text-white tabular-nums">
+                          {result.budget !== null ? (
+                            formatCurrency(result.budget)
+                          ) : (
+                            <span className="aura-null-pill">Не указано</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div className="pt-1 border-t border-aura-border/60">
+                        <dt className="text-xs text-aura-mist mb-1">Резюме</dt>
+                        <dd className="text-xs text-aura-ivory leading-relaxed">
+                          {result.summary ?? (
+                            <span className="aura-null-pill">Не указано</span>
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
                 </div>
               </div>
 
@@ -555,6 +597,18 @@ export default function AiParserPanel({
                               <span className="inline-flex items-center gap-1 text-xs text-amber-200 bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 rounded-md">
                                 <PawPrint className="w-3 h-3" />
                                 <span>Есть питомцы</span>
+                              </span>
+                            )}
+                            {item.has_frame && (
+                              <span className="inline-flex items-center gap-1 text-xs text-sky-200 bg-sky-500/15 border border-sky-400/30 px-2 py-0.5 rounded-md">
+                                <Frame className="w-3 h-3" />
+                                <span>С рамой</span>
+                              </span>
+                            )}
+                            {item.is_gift && (
+                              <span className="inline-flex items-center gap-1 text-xs text-fuchsia-200 bg-fuchsia-500/15 border border-fuchsia-400/30 px-2 py-0.5 rounded-md">
+                                <Gift className="w-3 h-3" />
+                                <span>Подарок</span>
                               </span>
                             )}
                           </div>

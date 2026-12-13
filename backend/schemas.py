@@ -69,6 +69,8 @@ class OrderItemCreate(BaseModel):
     size: str | None = Field(default=None, max_length=50)
     people_count: int | None = Field(default=None, ge=0)
     has_pets: bool = False
+    has_frame: bool = False
+    is_gift: bool = False
     description: str | None = None
     price: float | None = Field(default=None, ge=0)
 
@@ -78,6 +80,8 @@ class OrderItemRead(BaseModel):
     size: str | None = None
     people_count: int | None = None
     has_pets: bool = False
+    has_frame: bool = False
+    is_gift: bool = False
     description: str | None = None
     price: float | None = None
 
@@ -209,6 +213,8 @@ class AiParsedItem(BaseModel):
     size: str | None = None
     people_count: int | None = Field(default=None, ge=0)
     has_pets: bool = False
+    has_frame: bool = False
+    is_gift: bool = False
     description: str | None = None
     price: float | None = Field(default=None, ge=0)
 
@@ -217,6 +223,9 @@ class ExistingOrderSnapshot(BaseModel):
     id: int
     status: OrderStatus
     updated_at: datetime
+    deadline_text: str | None = None
+    budget: float | None = None
+    items_count: int = 0
 
 
 class AiLlmOutput(BaseModel):

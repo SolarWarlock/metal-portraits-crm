@@ -191,6 +191,8 @@ def generate_items(
                 "size": item_size,
                 "people_count": people,
                 "has_pets": has_pets,
+                "has_frame": rng.random() < 0.35,
+                "is_gift": rng.random() < 0.40,
                 "description": desc,
                 "price": price,
             }
@@ -358,10 +360,10 @@ def seed_database(database_url: str) -> int:
 
                         cur.execute(
                             """
-                            INSERT INTO order_items (order_id, size, people_count, has_pets, description, price)
-                            VALUES (%s, %s, %s, %s, %s, %s)
+                            INSERT INTO order_items (order_id, size, people_count, has_pets, has_frame, is_gift, description, price)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                             """,
-                            (order_id, "30x40", 2, False, "Парный портрет на металле", Decimal("8500.00")),
+                            (order_id, "30x40", 2, False, True, True, "Парный портрет на металле", Decimal("8500.00")),
                         )
 
                         for from_st, to_st, changed_at in history:
@@ -455,14 +457,16 @@ def seed_database(database_url: str) -> int:
                     for item in items:
                         cur.execute(
                             """
-                            INSERT INTO order_items (order_id, size, people_count, has_pets, description, price)
-                            VALUES (%s, %s, %s, %s, %s, %s)
+                            INSERT INTO order_items (order_id, size, people_count, has_pets, has_frame, is_gift, description, price)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                             """,
                             (
                                 order_id,
                                 item["size"],
                                 item["people_count"],
                                 item["has_pets"],
+                                item["has_frame"],
+                                item["is_gift"],
                                 item["description"],
                                 item["price"],
                             ),
