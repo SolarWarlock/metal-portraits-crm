@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -51,17 +51,24 @@ export default function OrderModal({
   const [savingStatus, setSavingStatus] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
 
+  const requestIdRef = useRef(0);
+
   const loadOrder = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const detail = await fetchOrderDetail(orderId);
+      if (requestId !== requestIdRef.current) return;
       setOrder(detail);
       setNextStatus(detail.status);
     } catch (err: unknown) {
+      if (requestId !== requestIdRef.current) return;
       setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [orderId]);
 

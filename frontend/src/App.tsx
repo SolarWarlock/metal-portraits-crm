@@ -169,10 +169,15 @@ export default function App() {
                     <AlertCircle className="w-3.5 h-3.5 text-rose-300 shrink-0" />
                     <span>API недоступен</span>
                   </>
-                ) : health ? (
+                ) : health?.status === "ok" && health.db === "connected" ? (
                   <>
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                     <span>БД подключена</span>
+                  </>
+                ) : health ? (
+                  <>
+                    <AlertCircle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span>БД отключена</span>
                   </>
                 ) : (
                   <span>Проверка API…</span>

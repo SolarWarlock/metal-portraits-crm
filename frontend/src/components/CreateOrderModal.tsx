@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   FileEdit,
@@ -68,6 +68,7 @@ export default function CreateOrderModal({
   const [rawMessage, setRawMessage] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
 
+  const nextItemUidRef = useRef(1);
   const [items, setItems] = useState<DraftItemRow[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,10 +84,11 @@ export default function CreateOrderModal({
   }, [onClose]);
 
   const addItem = () => {
+    const uid = nextItemUidRef.current++;
     setItems((prev) => [
       ...prev,
       {
-        uid: Date.now() + Math.floor(Math.random() * 1000),
+        uid,
         size: "",
         people_count: "",
         has_pets: false,
@@ -323,7 +325,7 @@ export default function CreateOrderModal({
                   id="create-budget"
                   type="number"
                   min="0"
-                  step="100"
+                  step="any"
                   value={budget}
                   onChange={(e) => setBudget(e.target.value)}
                   placeholder="Например: 25000"
@@ -480,7 +482,7 @@ export default function CreateOrderModal({
                         <input
                           type="number"
                           min="0"
-                          step="100"
+                          step="any"
                           value={item.price}
                           onChange={(e) => updateItem(item.uid, "price", e.target.value)}
                           placeholder="8500"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Clock,
@@ -49,7 +49,10 @@ export default function OrdersList({
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
+  const requestIdRef = useRef(0);
+
   const loadOrders = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -58,11 +61,15 @@ export default function OrdersList({
         channel: channelFilter || undefined,
         search: debouncedSearch || undefined,
       });
+      if (requestId !== requestIdRef.current) return;
       setOrders(data);
     } catch (err: unknown) {
+      if (requestId !== requestIdRef.current) return;
       setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [statusFilter, channelFilter, debouncedSearch]);
 
@@ -375,7 +382,7 @@ export default function OrdersList({
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         {isDraft ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500/12 text-amber-200 border border-amber-400/30">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500/15 text-amber-200 border border-amber-400/30">
                             <FileEdit className="w-3.5 h-3.5" />
                             <span>Черновик (0)</span>
                           </span>

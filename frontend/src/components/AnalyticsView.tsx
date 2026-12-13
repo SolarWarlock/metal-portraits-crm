@@ -23,7 +23,7 @@ import {
   YAxis,
 } from "recharts";
 import { fetchAnalyticsSummary } from "../api";
-import type { AnalyticsSummary } from "../types";
+import type { AnalyticsSummary, OrderStatus } from "../types";
 import {
   CHANNEL_BADGE_STYLES,
   STATUS_BADGE_STYLES,
@@ -75,7 +75,7 @@ function RevenueTooltip({ active, payload }: CustomTooltipProps<MonthlyChartDatu
 }
 
 interface FunnelChartDatum {
-  status: string;
+  status: OrderStatus;
   step_order: number;
   orders_count: number;
 }
@@ -95,16 +95,16 @@ function FunnelTooltip({ active, payload }: CustomTooltipProps<FunnelChartDatum>
   );
 }
 
-const FUNNEL_COLORS = [
-  "#60a5fa", // Новая заявка
-  "#fbbf24", // Ждём фото
-  "#a78bfa", // Макет на согласовании
-  "#34d399", // Оплачен
-  "#2dd4bf", // В производстве
-  "#38bdf8", // Отправлен
-  "#a3e635", // Получен
-  "#fb7185", // Отменён
-];
+const FUNNEL_STATUS_COLORS: Record<OrderStatus, string> = {
+  "Новая заявка": "#60a5fa",
+  "Ждём фото": "#fbbf24",
+  "Макет на согласовании": "#a78bfa",
+  Оплачен: "#34d399",
+  "В производстве": "#2dd4bf",
+  Отправлен: "#38bdf8",
+  Получен: "#a3e635",
+  Отменён: "#fb7185",
+};
 
 export default function AnalyticsView({
   refreshKey,
@@ -472,10 +472,10 @@ export default function AnalyticsView({
                         cursor={{ fill: "rgba(255,255,255,0.04)" }}
                       />
                       <Bar dataKey="orders_count" radius={[0, 6, 6, 0]} barSize={18}>
-                        {funnelChartData.map((entry, idx) => (
+                        {funnelChartData.map((entry) => (
                           <Cell
                             key={entry.status}
-                            fill={FUNNEL_COLORS[idx % FUNNEL_COLORS.length]}
+                            fill={FUNNEL_STATUS_COLORS[entry.status]}
                             fillOpacity={0.85}
                           />
                         ))}

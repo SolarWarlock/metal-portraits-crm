@@ -67,6 +67,9 @@ export default function AiParserPanel({
     setActivePresetId(preset.id);
     setChannel(preset.channel);
     setMessage(preset.message);
+    setResult(null);
+    setParsedSource(null);
+    setConfirmExistingDraft(false);
     setParseError(null);
     setCreateError(null);
     setCreatedOrder(null);
