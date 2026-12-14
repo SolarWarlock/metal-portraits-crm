@@ -26,3 +26,7 @@ frontend/.vite/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local design assets & task brief
+design/
+Тестовое_AI-разработчик.pdf

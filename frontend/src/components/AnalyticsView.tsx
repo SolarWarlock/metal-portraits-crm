@@ -197,10 +197,7 @@ export default function AnalyticsView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.26em] text-aura-mist">
-            Чистая SQL-аналитика
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-light tracking-wide text-white">
+          <h1 className="text-2xl sm:text-3xl font-light tracking-wide text-white">
             Дашборд мастерской AURA
           </h1>
         </div>
